@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import vm from 'node:vm';import B from '../lib.js';
+const near=(a,b,t=1e-9)=>assert.ok(Math.abs(a-b)<t,`${a} != ${b}`);
+test('bounds of a value given to one decimal place',()=>{const r=B.bounds(4.7,0.1);near(r.lo,4.65);near(r.hi,4.75);});
+test('bounds of a value given to the nearest ten',()=>{const r=B.bounds(350,10);near(r.lo,345);near(r.hi,355);const n=B.bounds(-2.4,0.1);near(n.lo,-2.45);near(n.hi,-2.35);});
+test('sum and difference bounds',()=>{const s=B.combine(4.7,0.1,2.0,0.1,'+');near(s.min,6.6);near(s.max,6.8);const d=B.combine(4.7,0.1,2.0,0.1,'-');near(d.min,2.6);near(d.max,2.8);});
+test('product bounds use the extreme corners',()=>{const p=B.combine(4.7,0.1,2.0,0.1,'*');near(p.min,4.65*1.95);near(p.max,4.75*2.05);const q=B.combine(-3,0.2,2,0.2,'*');near(q.min,-3.1*2.1);near(q.max,-2.9*1.9);});
+test('quotient bounds and the zero divisor refusal',()=>{const r=B.combine(4.7,0.1,2.0,0.1,'/');near(r.min,4.65/2.05);near(r.max,4.75/1.95);assert.throws(()=>B.combine(1,0.1,0.05,0.1,'/'),/الصفر/);});
+test('Arabic digits and the Arabic decimal separator',()=>{near(B.bounds('٤٫٧','٠٫١').lo,4.65);near(B.combine('١٠','١','٢','١','+').max,13);});
+test('refusals in Arabic',()=>{assert.throws(()=>B.bounds('abc',0.1),/رقمًا/);assert.throws(()=>B.bounds(5,0),/أكبر من صفر/);assert.throws(()=>B.bounds(5,-1),/أكبر من صفر/);assert.throws(()=>B.combine(1,0.1,2,0.1,'^'),/العملية/);assert.throws(()=>B.bounds(2e9,1),/مليار/);});
+test('browser global and wiring',()=>{const c={};c.self=c;vm.runInNewContext(readFileSync(new URL('../lib.js',import.meta.url),'utf8'),c);near(c.BoundsLab.bounds(4.7,0.1).hi,4.75);const h=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.match(h,/src="lib\.js\?v=\d+"/);assert.match(h,/BoundsLab\.bounds/);assert.match(h,/BoundsLab\.combine/);const ids=[...h.matchAll(/\sid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);});
